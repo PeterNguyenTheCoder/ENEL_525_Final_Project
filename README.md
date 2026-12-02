@@ -158,43 +158,48 @@ Search grids: `n_lags ∈ {1, 3, 6}` × `λ ∈ {0, 0.1, 1, 10, 30, 100}`; LMS r
 └── results/                     # created by Section 10e: test_results.csv, ablation_results.csv
 ```
 
-## 8. Setup and reproduction
-
-**Requirements:** Python 3.9+ and the packages in `requirements.txt` (NumPy, pandas, Matplotlib, Jupyter). No GPU is needed.
-
+## 8. Setup and reproduction (VS Code)
+ 
+**Requirements:** [Visual Studio Code](https://code.visualstudio.com/), Python 3.9+, and the VS Code **Python** and **Jupyter** extensions (both from Microsoft). The packages are listed in `requirements.txt` (NumPy, pandas, Matplotlib, Jupyter). No GPU is needed.
+ 
+1. **Get the project.** Clone the repository (or download and unzip it), then in VS Code choose **File → Open Folder…** and open the project's root folder, the one that contains `ENEL525_Project.ipynb`. The notebook uses relative paths (`data/`, `tuned_results/`, `results/`), so the root folder must be the one VS Code has open.
+2. **Create a clean environment.** Open the integrated terminal (**Terminal → New Terminal**) and run:
 ```bash
-# 1. Create and activate a clean environment
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-# 2. Install dependencies
-pip install -r requirements.txt
-
-# 3. Put the data in ./data (see below), then launch the notebook
-jupyter notebook ENEL525_Project.ipynb
 ```
-
-On Google Colab, upload the notebook and the CSVs, install nothing (NumPy, pandas and Matplotlib are preinstalled), and set `DATA_DIR` in Section 1 to your folder, for example `"/content/drive/MyDrive/ENEL525/data/"`.
-
+ 
+   Activate it (VS Code usually does this automatically in new terminals once the interpreter is selected in step 3):
+ 
+```bash
+.venv\Scripts\activate          # Windows
+source .venv/bin/activate       # macOS / Linux
+```
+ 
+3. **Select the interpreter.** Press `Ctrl+Shift+P` (`Cmd+Shift+P` on macOS), run **Python: Select Interpreter**, and choose the one inside `.venv`.
+4. **Install the dependencies** in the same terminal:
+```bash
+pip install -r requirements.txt
+```
+ 
+5. **Open the notebook.** Click `ENEL525_Project.ipynb` in the Explorer. In the top-right corner of the notebook, click **Select Kernel → Python Environments…** and choose the `.venv` environment.
+6. **Run it.** Follow "Running the notebook" below. Use `Shift+Enter` to run a cell and move to the next, or the **Run All** button for sections that have no manual step.
 ### Getting the data
-
-1. Copy `calgary_transit_dataset.csv` into a `data/` folder next to the notebook. This is all the notebook needs. (The path is set by `DATA_DIR` in Section 1.)
+ 
+1. The repository already includes `data/calgary_transit_dataset.csv`, which is all the notebook needs. (The path is set by `DATA_DIR` in Section 1, and the default `"data/"` works when the project root folder is open in VS Code.)
 2. To rebuild that file from scratch, download the five sources linked in Section 3. ECCC has no monthly table for the current airport station, so download **daily** weather year by year from each station's page, then aggregate to months. Merge on the first-of-month `date`.
-
 ### Running the notebook
-
+ 
 Run the cells **in order**. Section 8 is run **once per target**:
-
+ 
 1. Run Sections 1–7 once.
 2. Set `TARGET_NAME = "Bus"` (Section 8) and run Sections 8a–8d and the save cell. This writes `tuned_results/Bus.json`.
 3. Set `TARGET_NAME = "CTrain"` and run Sections 8a–8d and the save cell again. This writes `tuned_results/CTrain.json`.
 4. Run Section 9 **once**. It loads both JSON files, retrains on training + validation, and predicts the test year. Do not change any settings based on its output.
 5. Run Section 10 for the plots, residual table, ablation study, and the saved CSVs in `results/`.
-
-Section 8d (backprop, pure-NumPy loops over every month) is the slowest cell. The tuned settings for both targets are provided as `Bus.json` and `CTrain.json`, so you can place them in `tuned_results/` and skip Section 8 to go straight to Section 9.
-
+Section 8d (backprop, pure-NumPy loops over every month) is the slowest cell. The tuned settings for both targets are already saved in `tuned_results/` (`Bus.json`, `CTrain.json`), so you can skip Section 8 and go straight to Section 9. Re-running Section 8 overwrites them.
+ 
 ### Reproducibility and random seeds
-
+ 
 | Where | Seed |
 |---|---|
 | Global NumPy seed | `SEED = 525` |
@@ -215,7 +220,7 @@ Section 8d (backprop, pure-NumPy loops over every month) is the slowest cell. Th
 
 ## 10. AI tool use
 
-- AI was used to generate a template of the project as a starting point for designing the 3 ML models
+- AI was used to generate a template of the project as a starting point for designing the 3 ML models. AI was also used to draft the Readme file
 
 ## 11. Contributions
 
