@@ -30,7 +30,7 @@ All three are implemented directly with NumPy, with no ML library and no automat
 
 ## 3. Data
 
-The notebook reads **one cleaned, merged monthly table**, `data/calgary_transit_dataset.csv` (222 rows, Jan 2007 – Jun 2025, 19 columns). It is built from five public sources:
+The notebook reads **one cleaned, merged monthly table**, `data/calgary_transit_dataset.csv` (222 rows, Jan 2007 – Jun 2025, 19 columns) and keeps only the pre-COVID months up to Feb 2020. It is built from five public sources:
 
 | Data | Source | Used for |
 |---|---|---|
@@ -69,13 +69,13 @@ The split is **chronological, with no shuffling**.
 
 | Set | Months | Used for |
 |---|---|---|
-| Training | Feb 2011 – Jun 2023 (149 months) | Fitting weights, scaling, climate normals |
-| Validation | Jul 2023 – Jun 2024 (12 months) | Choosing hyperparameters; ablation study |
-| **Test** | **Jul 2024 – Jun 2025 (12 months)** | **One final evaluation only (Section 9)** |
+| Training | Feb 2011 – Feb 2018 (85 months) | Fitting weights, scaling, climate normals |
+| Validation | Mar 2018 – Feb 2019 (12 months) | Choosing hyperparameters; ablation study |
+| **Test** | **Mar 2019 – Feb 2020 (12 months)** | **One final evaluation only (Section 9)** |
 
 Leakage controls:
 
-- The test months are marked immediately after loading (Section 3), and the exploratory analysis (Section 4) uses only months before Jul 2024.
+- The test months are marked immediately after loading (Section 3), and the exploratory analysis (Section 4) uses only months before Mar 2019.
 - Min–max scalers are fit on the **fit set only**: training for tuning, training + validation for the final models.
 - The `weather` features are **climate normals**, the average of each calendar month over *training years only*. Actual weather for the predicted month is never an input.
 - `fuel` and `employment` use the **previous month's** value, because the current month's value is not yet published when forecasting.
@@ -90,7 +90,6 @@ Built by `make_features` (Section 5 of the notebook), grouped for the ablation s
 |---|---|
 | `lags` | Boardings 1 … `n_lags` months ago, plus 12 months ago |
 | `calendar` | Month as sin/cos, weekdays in the month, Stampede (July) flag, semester flag (Sep–Apr) |
-| `covid` | 1 for Mar 2020 – Dec 2022, else 0 |
 | `weather` | Climate normals of mean temperature, snowfall, rain |
 | `fuel` | Previous month's gas price |
 | `employment` | Previous month's unemployment rate |
@@ -104,47 +103,46 @@ All values below are from `results/test_results.csv` and `results/ablation_resul
 
 | Setting | Bus | CTrain |
 |---|---|---|
-| Lag window `n_lags` | 1 | 3 |
-| Pseudo-inverse ridge λ | 10 | 0 |
-| LMS learning rate | 0.0105 | 0.0170 |
+| Lag window `n_lags` | 6 | 3 |
+| Pseudo-inverse ridge λ | 0 | 0 |
+| LMS learning rate | 0.0155 | 0.0190 |
 | Backprop hidden neurons / learning rate | 3 / 0.05 | 3 / 0.05 |
-| Backprop early-stopping iterations | 274 | 1355 |
+| Backprop early-stopping iterations | 356 | 837 |
 
 Search grids: `n_lags ∈ {1, 3, 6}` × `λ ∈ {0, 0.1, 1, 10, 30, 100}`; LMS rate = `{0.05, 0.1, 0.5, 0.9} × lr_max`; backprop `S¹ ∈ {3, 5, 10}` × `lr ∈ {0.01, 0.05}`, up to 2000 iterations. Everything is selected by validation MAE.
 
-### Test set (Jul 2024 – Jun 2025)
+### Test set (Mar 2019 – Feb 2020)
 
 | Target | Model | MAE (riders) | MAPE (%) | MASE | Meets goal (MASE ≤ 0.75) |
 |---|---|---:|---:|---:|:---:|
-| Bus | Seasonal naive | 679,998 | 10.95 | 1.000 | – |
-| Bus | Pseudo-inverse | 352,630 | 5.82 | 0.519 | yes |
-| Bus | LMS | 396,714 | 6.40 | 0.583 | yes |
-| Bus | **Backprop** (10-seed average) | **339,713** | **5.50** | **0.500** | **yes** |
-| CTrain | Seasonal naive | 546,118 | 7.24 | 1.000 | – |
-| CTrain | Pseudo-inverse | 578,171 | 7.77 | 1.059 | no |
-| CTrain | LMS | 599,353 | 8.04 | 1.097 | no |
-| CTrain | Backprop (10-seed average) | 615,130 | 8.36 | 1.126 | no |
+| Bus | Seasonal naive | 116,175 | 1.93 | 1.000 | – |
+| Bus | Pseudo-inverse | 154,524 | 2.57 | 1.330 | no |
+| Bus | LMS | 228,105 | 3.84 | 1.963 | no |
+| Bus | Backprop (10-seed average) | 218,174 | 3.68 | 1.878 | no |
+| CTrain | Seasonal naive | 155,558 | 2.03 | 1.000 | – |
+| CTrain | Pseudo-inverse | 164,855 | 2.10 | 1.060 | no |
+| CTrain | **LMS** | **117,011** | **1.50** | **0.752** | no |
+| CTrain | Backprop (10-seed average) | 168,873 | 2.21 | 1.086 | no |
 
-**Uncertainty (backprop, 10 random seeds, single-run MAE, mean ± 1.96·s/√N):** Bus 397,395 ± 26,409 riders; CTrain 635,802 ± 93,867 riders. The table's backprop rows score the *average prediction* of the 10 networks, which is why they are lower than the single-run mean.
+**Uncertainty (backprop, 10 random seeds, single-run MAE, mean ± 1.96·s/√N):** Bus 230,863 ± 26,233 riders; CTrain 210,272 ± 15,810 riders. The table's backprop rows score the *average prediction* of the 10 networks, which is why they are lower than the single-run mean.
 
 ### Key findings
 
-- **Bus: success criterion met by all three networks.** Backprop roughly halves the baseline's MAE (MASE 0.50).
-- **CTrain: success criterion not met.** No network beat the seasonal naive baseline on the test year (all MASE > 1). The CTrain networks learned the 2022–2024 post-COVID recovery trend, but CTrain ridership had levelled off, so they predicted too high from Sep 2024 to Mar 2025.
-- **February 2025 is the worst month for every model**, baseline included (a cold snap, −12.5 °C vs. a normal near −7 °C, which climate-normal inputs cannot anticipate).
+- **Bus: success criterion not met.** No network beat the seasonal naive baseline (all MASE > 1); pre-COVID bus ridership was stable, so "same month last year" was only about 2% off.
+- **CTrain: success criterion just missed.** LMS beat the baseline by about 25% (MASE 0.752), just short of 0.75; the other networks did not beat it.
+- **January and February 2020 are the worst months.** The City splits total boardings into bus and CTrain with a fixed share, and that share changed in Jan 2020, which no input can anticipate.
 - **Ablation (pseudo-inverse, validation MAE increase when a group is removed):**
 
 | Removed group | Bus | CTrain |
 |---|---:|---:|
-| lags | +64.4% | +23.8% |
-| calendar | +3.3% | +47.1% |
-| covid | +19.7% | +2.1% |
-| weather | +3.1% | +30.4% |
-| fuel | +10.2% | +2.1% |
-| service | +9.4% | +6.6% |
-| employment | −4.3% | −2.0% |
+| lags | +81.2% | +127.3% |
+| weather | +69.5% | +16.0% |
+| calendar | +47.9% | +12.5% |
+| employment | +33.3% | −20.5% |
+| service | +14.4% | −19.0% |
+| fuel | −5.2% | +4.1% |
 
-  Bus relies most on recent history; CTrain relies on seasonality. Because the weather inputs are calendar-month averages, they act as extra seasonal information, not evidence that day-to-day weather drives ridership. Removing the unemployment feature slightly *improves* both models.
+  Both rely most on recent history. Bus also relies on weather, calendar and employment. Because the weather inputs are calendar-month averages, they act as extra seasonal information, not evidence that day-to-day weather drives ridership. Removing the employment and service features slightly *improves* CTrain.
 
 ## 7. Repository layout
 
@@ -209,12 +207,12 @@ Section 8d (backprop, pure-NumPy loops over every month) is the slowest cell. Th
 
 ## 9. Limitations and future work
 
-- **Small data:** about 160 monthly rows for training, and a 12-month test set means any single unusual month (such as Feb 2025) moves the metrics a lot.
-- **COVID regime:** the 2020–2022 period is handled by a single indicator; models may not generalise to a different post-COVID regime.
+- **Small data:** 85 monthly rows for training, and a 12-month test set means any single unusual month (such as Jan 2020) moves the metrics a lot.
+- **Pre-COVID only:** the models are trained and tested on months up to Feb 2020; they may not generalise to the COVID and post-COVID period.
 - **Climate normals, not forecasts:** the models cannot react to unusual weather. Real weather forecasts would be a natural extension.
-- **Seasonal naive is a strong baseline on stable series:** it was not beaten for CTrain.
+- **Seasonal naive is a strong baseline on stable series:** it was not beaten for bus.
 - **One-step-ahead only:** multi-month horizons would need recursive or direct forecasting.
-- **Future work:** evaluate on data published after Jun 2025, add holiday and event calendars, try rolling-origin cross-validation for tighter uncertainty estimates, and compare against a library baseline (e.g., a tuned ARIMA or gradient boosting).
+- **Future work:** extend the models to the COVID and recovery years after Feb 2020, add holiday and event calendars, try rolling-origin cross-validation for tighter uncertainty estimates, and compare against a library baseline (e.g., a tuned ARIMA or gradient boosting).
 
 **Ethics:** all data are public, aggregate monthly counts, with no personal or rider-level information. Forecast errors could affect service decisions, so predictions should support planners, not replace them, and should be monitored for drift.
 
